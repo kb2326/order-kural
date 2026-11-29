@@ -169,6 +169,9 @@ table.book td:nth-child(2) { white-space: nowrap; }
 .piece .entry q { display: block; font-style: italic; font-size: .9rem; color: #33447a; quotes: "“" "”"; }
 .changed { margin: 4px 0 0; padding: 0; list-style: none; font-weight: 600; font-size: .9rem; }
 .changed li::before { content: "+ "; color: var(--added); }
+.changed li.chg::before { content: "~ "; color: var(--changed); }
+.changed li.del::before { content: "− "; color: var(--problem); }
+.piece .margin .when-part { display: block; white-space: nowrap; }
 .ledger.billed, .ledger.shipped { opacity: .97; }
 .stock td .sizes { display: block; font-size: .78rem; color: var(--muted); }
 .stock .strong { font-weight: 700; color: var(--ink); }

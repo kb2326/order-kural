@@ -234,13 +234,16 @@ function renderCustomer(p) {
   $("panel-customers").replaceChildren(back, head, ...orders, khata);
 }
 
-const STATE_WORD = { open: "Open order", billed: "Billed, not sent", shipped: "Sent", cancelled: "Cancelled" };
+const STATE_WORD = { open: "Open order", billed: "Billed, to send", shipped: "Sent", cancelled: "Cancelled" };
+// "Print palazzo: 24 → 30" is a change, "X removed" a removal, anything else an addition: each gets its own mark.
+const changeKind = (c) => (c.includes("→") ? "chg" : / removed$/.test(c) ? "del" : "add");
 
 function orderPage(o) {
   const pieces = o.timeline.map((t) => el("li", { class: "piece" },
-    el("span", { class: "margin" }, t.at, el("small", {}, t.kind)),
+    el("span", { class: "margin" }, ...t.at.split(", ").map((part) => el("span", { class: "when-part" }, part)),
+      el("small", {}, t.kind)),
     el("div", { class: "entry" }, el("q", {}, t.words),
-      el("ul", { class: "changed" }, ...t.changes.map((c) => el("li", {}, c))))));
+      el("ul", { class: "changed" }, ...t.changes.map((c) => el("li", { class: changeKind(c) }, c))))));
   const lines = el("table", { class: "book" }, el("tbody", {}, ...o.lines.map((l) => el("tr", {},
     el("td", {}, l.item), el("td", {}, l.qty), el("td", { class: "num" }, l.amount)))));
   const foot = [o.transport && `Transport ${o.transport}`, o.payment && `Payment ${o.payment}`].filter(Boolean).join(", ");
@@ -265,7 +268,7 @@ function renderStock(rows) {
         el("td", { class: "num strong" }, r.available), el("td", { class: "num" }, r.on_open_orders),
         el("td", { class: "num" }, r.billed))))),
     el("p", { class: "foot" }, "Opening stock comes from your catalogue. A bill takes pieces off the shelf; undoing the bill puts them back."),
-    other.length ? el("p", { class: "muted" }, `Not counted yet: ${other.map((r) => r.name).join(", ")}.`) : null);
+    other.length ? el("p", { class: "muted" }, `Stock is counted only for items whose opening stock is in the shop’s catalogue. Not counted yet: ${other.map((r) => r.name).join(", ")}.`) : null);
 }
 
 function renderBills(bills) {
