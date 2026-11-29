@@ -380,12 +380,23 @@ async function toggleTalk() {
 }
 
 // ---- sample ----------------------------------------------------------------------------------------------------
+// One voice at a time: a new step (or restart, or leaving the sample) stops whatever is still playing, so clicking
+// Next quickly never plays two steps over each other (29 Nov, heard in Chrome).
+const player = { audio: null, run: 0 };
+function stopAudio() {
+  player.run += 1;
+  if (player.audio) { player.audio.pause(); player.audio = null; }
+}
 function playInOrder(urls) {
+  stopAudio();
+  const run = player.run;
   const list = urls.filter(Boolean);
   const next = () => {
+    if (run !== player.run) return;  // a newer step took over
     const url = list.shift();
-    if (!url) return;
+    if (!url) { player.audio = null; return; }
     const a = new Audio(url);
+    player.audio = a;
     a.onended = next;
     a.play().catch(next);
   };
@@ -417,6 +428,7 @@ async function sampleNext() {
 }
 
 async function sampleStart() {
+  stopAudio();
   if (state.voice && state.voice.open) { state.voice.stop(); setTalk(false); }
   state.mode = "sample";
   SAMPLE_SESSION = newId();
@@ -431,6 +443,7 @@ async function sampleStart() {
 }
 
 async function leaveSample() {
+  stopAudio();
   state.mode = "live";
   document.body.classList.remove("sample-mode");
   $("mode-banner").hidden = true;
