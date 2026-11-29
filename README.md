@@ -7,6 +7,8 @@ tax invoice**, the packing list and the **khata** entry, and answers questions l
 
 Built for the Scaler × Wispr "India Runs on Voice" hackathon (track: livelihoods and small business).
 
+**Demo video (2:47):** https://youtu.be/WvNZ_tAcksE
+
 <p align="center"><img src="docs/round2/screens/r2-sample-talk.png" alt="A Tamil order spoken in pieces becomes one order, read back in Tamil" width="330">
 &nbsp;<img src="docs/round2/screens/r2-invoice.png" alt="The GST tax invoice in the shop's own layout" width="430"></p>
 
