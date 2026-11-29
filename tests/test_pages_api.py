@@ -53,8 +53,8 @@ def test_bills_list(billed):
 
 def test_customers_list_balances(billed):
     rows = billed.get("/api/customers").json()
-    assert rows == [{"id": rows[0]["id"], "name": "Kerala Fancy", "city": None, "balance_paise": 31900,
-                     "balance": "₹319.00"}]
+    assert len(rows) == 1 and {k: rows[0][k] for k in ("name", "city", "balance_paise", "balance", "open_pcs")} == {
+        "name": "Kerala Fancy", "city": None, "balance_paise": 31900, "balance": "₹319.00", "open_pcs": 0}
 
 
 def test_khata_entries(billed):
@@ -87,7 +87,7 @@ def test_monthly_gst_report_for_the_auditor(billed):
     lines = r.text.strip().splitlines()
     assert lines[0].startswith("Invoice no,Date,Buyer,Buyer GSTIN,Type,Place of supply")
     row = lines[1].split(",")
-    assert row[2] == "Kerala Fancy" and row[4] == "B2C" and row[5] == "32" and "780.00" in row and "39.00" in row
+    assert row[2] == "Kerala Fancy" and row[4] == "B2C" and row[5] == "32-Kerala" and "780.00" in row and "39.00" in row
 
 
 def test_gst_report_skips_voided_and_other_months(billed):
@@ -124,3 +124,29 @@ def test_books_show_customer_book_and_order_book(billed):
     assert o["customer"] == "Kerala Fancy" and o["state"] == "billed" and o["invoice_no"].startswith("KG/")
     [line] = o["lines"]
     assert line["item"] == "Plain palazzo" and line["qty"] == "S 6, M 6" and line["said"] == "Kerala Fancy palazzo"
+
+
+def test_customer_page_joins_both_notebooks_with_history_and_reminder(billed):
+    cid = billed.get("/api/customers").json()[0]["id"]
+    page = billed.get(f"/api/customers/{cid}").json()
+    assert page["name"] == "Kerala Fancy" and page["balance_paise"] == 31900 and not page["open"]
+    [order] = page["past"]
+    assert order["state"] == "billed" and order["invoice_no"].startswith("KG/") and order["pcs"] == 12
+    [piece] = order["timeline"]
+    assert piece["kind"] == "Said by owner" and piece["words"] == "Kerala Fancy palazzo"
+    assert piece["changes"] == ["Plain palazzo S 6, M 6", "State: Kerala"]
+    assert "₹319.00" in page["reminder"] and order["invoice_no"] in page["reminder"]
+    assert [e["kind"] for e in page["khata"]] == ["bill", "payment"]
+    assert billed.get("/api/customers/999").status_code == 404
+
+
+def test_today_lists_what_needs_the_owner(billed):
+    t = billed.get("/api/today").json()
+    assert t["to_bill"] == [] and t["to_send"][0]["customer"] == "Kerala Fancy"
+    assert t["dues"][0]["balance"] == "₹319.00" and t["due_total"] == "₹319.00"
+
+
+def test_stock_list(billed):
+    rows = {r["code"]: r for r in billed.get("/api/stock").json()}
+    assert rows["SCT"]["available"] == 800 and rows["SCT"]["set"] == "M6 L6 XL6" and rows["SCT"]["rate"] == "₹95.00"
+    assert rows["PPL"]["available"] is None and rows["PPL"]["billed"] == 12

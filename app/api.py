@@ -10,8 +10,10 @@ import os
 import re
 from collections import OrderedDict
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import hashlib
 import uuid
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile, WebSocket
@@ -29,7 +31,7 @@ from app.agent.text_loop import TextBrain
 from app.domain.changes import PieceResult
 from app.domain.gst import STATE_NAMES, state_code_for
 from app.domain.order import describe
-from app.flow import ask
+from app.flow import ask, stock, views
 from app.flow.shop import ShopError, ShopService
 from app.domain.money import format_inr
 from app.domain.order import Order
@@ -152,13 +154,34 @@ def _stt(request: Request):
     return request.app.state.stt or SarvamSTT(_key())
 
 
-def _transcribe(request: Request, audio: UploadFile) -> Transcript:
+def text_key(words: str) -> str:
+    """Fingerprint of a note's words: the same note re-forwarded (WhatsApp may re-encode it) has the same words."""
+    plain = " ".join(re.sub(r"[^\w]+", " ", words.casefold()).split())
+    return "text:" + hashlib.sha256(plain.encode()).hexdigest()
+
+
+def _read_upload(audio: UploadFile) -> tuple[bytes, str]:
+    data = audio.file.read(25 * 1024 * 1024)
+    return data, "audio:" + hashlib.sha256(data).hexdigest()
+
+
+def _seen(agent: AgentSession, keys: list[str]) -> dict | None:
+    """The same forwarded note again: answer 'already added' in code, with no AI call and nothing staged."""
+    with agent.lock:
+        seen = agent.note_seen(keys)
+    if seen is None:
+        return None
+    return {"duplicate": True, "spoken": [seen.say], "ui": seen.ui, "tool_calls": [], "timings_ms": {},
+            "cost_paise": 0, "error": None}
+
+
+def _transcribe(request: Request, audio: UploadFile, data: bytes) -> Transcript:
     """Save the upload, convert it, and transcribe it (cut at pauses). 422 for unusable audio."""
     suffix = Path(audio.filename or "note.ogg").suffix.lower()[:8] or ".ogg"
     stem = uuid.uuid4().hex
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     src, wav = AUDIO_DIR / f"{stem}{suffix}", AUDIO_DIR / f"{stem}-16k.wav"  # never the same file as the upload
-    src.write_bytes(audio.file.read(25 * 1024 * 1024))
+    src.write_bytes(data)
     try:
         to_wav16k(src, wav)
         store = request.app.state.pieces.store
@@ -178,8 +201,17 @@ def agent_transcribe(request: Request, audio: UploadFile = File(...)) -> dict:
     if not _key():
         raise HTTPException(status_code=503, detail=NO_KEY)
     _limit(request)
-    t = _transcribe(request, audio)
-    return {"transcript": t.text, "language": t.language}
+    agent = _agent(request)
+    data, audio_key = _read_upload(audio)
+    dup = _seen(agent, [audio_key])
+    if dup:
+        return {**dup, "transcript": ""}
+    t = _transcribe(request, audio, data)
+    dup = _seen(agent, [text_key(t.text)])
+    if dup:
+        return {**dup, "transcript": t.text}
+    agent.note_arrived([audio_key, text_key(t.text)])
+    return {"transcript": t.text, "language": t.language, "duplicate": False}
 
 
 @router.post("/agent/upload")
@@ -188,10 +220,18 @@ def agent_upload(request: Request, audio: UploadFile = File(...)) -> dict:
     if not _key():
         raise HTTPException(status_code=503, detail=NO_KEY)
     _limit(request)
-    t = _transcribe(request, audio)
     agent = _agent(request)
+    data, audio_key = _read_upload(audio)
+    dup = _seen(agent, [audio_key])
+    if dup:
+        return {**dup, "transcript": "", "language": None}
+    t = _transcribe(request, audio, data)
+    dup = _seen(agent, [text_key(t.text)])
+    if dup:
+        return {**dup, "transcript": t.text, "language": t.language}
+    agent.note_arrived([audio_key, text_key(t.text)])
     result = asdict(_brain(request, agent).turn(NOTE_PREFIX + t.text))
-    return {**result, "transcript": t.text, "language": t.language}
+    return {**result, "transcript": t.text, "language": t.language, "duplicate": False}
 
 
 def _tap(request: Request, words: str, action: str) -> dict:
@@ -277,7 +317,8 @@ def gst_report(month: str, request: Request) -> Response:
         if row["voided"] or not inv.get("date", "").startswith(month):
             continue
         writer.writerow([inv["invoice_no"], inv["date"], inv["buyer_name"], inv["buyer_gstin"] or "",
-                         "B2B" if inv["b2b"] else "B2C", inv["place_of_supply"], rupees(inv["taxable_paise"]),
+                         "B2B" if inv["b2b"] else "B2C",
+                         f"{inv['place_of_supply']}-{STATE_NAMES.get(inv['place_of_supply'], '')}", rupees(inv["taxable_paise"]),
                          rupees(inv["igst_paise"]), rupees(inv["cgst_paise"]), rupees(inv["sgst_paise"]),
                          rupees(inv["round_off_paise"]), rupees(inv["grand_total_paise"]), inv["total_pcs"],
                          " ".join(sorted({l["hsn"] for l in inv["lines"]}))])
@@ -324,12 +365,8 @@ def books(request: Request) -> dict:
 
 @router.get("/customers")
 def list_customers(request: Request) -> list[dict]:
-    shop = _shop(request)
-    out = []
-    for c in shop.store.all_customers():
-        bal = shop.balance(c["id"])
-        out.append({**c, "balance_paise": bal, "balance": format_inr(bal)})
-    return out
+    svc = _svc(request)
+    return [{**c, "balance": format_inr(c["balance_paise"])} for c in views.customers(svc.store, svc.catalog)]
 
 
 @router.get("/customers/{customer_id}/khata")
@@ -350,15 +387,43 @@ def customer_undo(customer_id: int, request: Request) -> dict:
         raise HTTPException(status_code=409, detail=str(e))
 
 
+@router.get("/stock")
+def stock_list(request: Request) -> list[dict]:
+    svc = _svc(request)
+    return [{**r, "rate": format_inr(r["rate_paise"])} for r in stock.view(svc.store, svc.catalog)]
+
+
+@router.get("/today")
+def today(request: Request) -> dict:
+    svc = _svc(request)
+    return views.today(svc.store, svc.catalog)
+
+
+@router.get("/customers/{customer_id}")
+def customer_page(customer_id: int, request: Request) -> dict:
+    shop = _shop(request)
+    if not any(c["id"] == customer_id for c in shop.store.all_customers()):
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return views.customer_page(shop.store, shop.catalog, shop.shop, customer_id)
+
+
 @router.get("/to-ship")
 def to_ship(request: Request) -> dict:
     svc = _svc(request)
     return ask.to_ship(svc.store, svc.catalog).facts
 
 
+def _sample_svc(request: Request) -> PieceService:
+    """The sample routes only ever work on a tab's own in-memory shop. Without X-Sample-Session, _svc would return
+    the live shop: a reset would wipe it and a step would write the sample into it (29 Nov Chrome check)."""
+    if not request.headers.get("X-Sample-Session", "").strip():
+        raise HTTPException(status_code=400, detail="X-Sample-Session header required")
+    return _svc(request)
+
+
 def _sample_agent(request: Request, fresh: bool = False) -> AgentSession:
     """This tab's sample conversation: the real AgentSession over the tab's own in-memory shop."""
-    svc = _svc(request)
+    svc = _sample_svc(request)
     agent = getattr(svc, "sample_agent", None)  # lives on the tab's sample service, evicted with it
     if fresh or agent is None:
         agent = AgentSession(svc, ShopService(svc.store, svc.catalog), source="sample")
@@ -369,7 +434,7 @@ def _sample_agent(request: Request, fresh: bool = False) -> AgentSession:
 
 @router.post("/sample/reset")
 def sample_reset(request: Request) -> dict:
-    _svc(request).store.reset()
+    _sample_svc(request).store.reset()
     _sample_agent(request, fresh=True)
     return {"ok": True}
 
@@ -385,17 +450,32 @@ def sample_next(request: Request) -> dict:
         raise HTTPException(status_code=409, detail="Sample finished")
     step = steps[i]
     agent.sample_index = i + 1
-    agent.heard(step["user_text"], step["language"])
-    spoken, bill_number = [], None
-    for call in step["tool_calls"]:
+    spoken, bill_number, calls = [], None, step["tool_calls"]
+    if step.get("note"):  # a forwarded note: the same 'already added' check as a live upload
+        keys = [text_key(step["user_text"])]
+        seen = agent.note_seen(keys)
+        if seen:
+            spoken, calls = [seen.say], []
+        else:
+            agent.note_arrived(keys)
+    if calls or not step.get("note"):  # a refused duplicate is not part of what the next piece was made from
+        agent.heard(step["user_text"], step["language"])
+    before = agent.store.last_ids()
+    spoken_en = [say.render(seen.kind, seen.facts, "en-IN")] if not calls and spoken else []
+    for call in calls:
         result = agent.call(call["name"], call["args"])
         if result.say:
             spoken.append(result.say)
+            spoken_en.append(say.render(result.kind, result.facts, "en-IN") if result.kind else result.say)
         bill_number = result.facts.get("number", bill_number) if call["name"] == "confirm_pending" else bill_number
     if not step["tool_calls"]:
         spoken.append(step["assistant_text"])
+    if step.get("days_ago"):  # the story happened over days: stamp this step's rows with its day
+        when = datetime.now(timezone.utc) - timedelta(days=step["days_ago"])
+        agent.store.restamp_after(before, when.strftime("%Y-%m-%d %H:%M:%S"))
     n = i + 1
     return {"label": SAMPLE_LABEL, "index": n, "total": len(steps), "user_text": step["user_text"],
+            "scene": step.get("scene"), "user_en": step.get("user_en"), "spoken_en": spoken_en, "duplicate": bool(step.get("note")) and not calls,
             "language": step["language"], "spoken": spoken, "slip": agent.slip(), "bill_number": bill_number,
             "user_audio_url": _sample_audio_url(f"step{n}-user.wav"),
             "bot_audio_url": _sample_audio_url(f"step{n}-bot.wav")}

@@ -40,6 +40,12 @@ Built for the Scaler × Wispr "India Runs on Voice" hackathon (track: livelihood
 7. **Ask the shop:** *"what's still to ship?"*, a customer's order and balance, or how many of an item were ordered
    this week. Answers are worked out by code and spoken back.
 8. **For the auditor:** one tap downloads the month's invoices as a spreadsheet (CSV).
+9. **The shop's own catalogue:** items sold in sets (*"stripes crop rendu set"* = M12 L12 XL12, from the 6-6-6 set
+   ratio), minimum order quantities and opening stock. Code expands the sets, never the AI.
+10. **Stock that keeps itself:** worked out from the bills (opening stock minus what was invoiced), so undoing a bill
+    puts the pieces back. Ordering more than is on the shelf is flagged before "sari".
+11. **The same note never counts twice:** forwarding a buyer's voice note again is answered *"already added to
+    Kerala Fancy's order"* (same audio, or the same words), with no AI call.
 
 ## From two notebooks to one database
 
@@ -52,8 +58,14 @@ The base everything else stands on: the shop's paper records become one searchab
 | Hand-written GST invoice | Numbered **tax invoice** (FY series), frozen when issued | `bills` |
 | Khatabook app | **Khata**: invoices add to what the buyer owes, payments subtract, undo by reversal | `ledger_entries` |
 | (nothing) | Every change, and every AI call's time and cost | `order_events`, `traces` |
+| (no stock book) | **Stock** from the catalogue minus billed pieces | computed from `bills` |
 
-<p align="center"><img src="docs/round2/screens/r2-books.png" alt="The Books tab: customer book and order book, each line with the words it came from" width="360"></p>
+Each customer gets one page, laid out like the shop's ruled account book. The red margin shows **when and how each
+piece of the order arrived** (after a call, a forwarded note, a correction), next to the words and what they changed.
+A **Today** screen lists what to bill, what to send and who owes what.
+
+<p align="center"><img src="docs/round2/screens/r2-customer.png" alt="A customer page: the order built from three pieces over three days, with the words and what each changed" width="330">
+&nbsp;<img src="docs/round2/screens/r2-today.png" alt="Today: what to bill, what to send, who owes what" width="330"></p>
 
 ```mermaid
 erDiagram
@@ -72,18 +84,19 @@ erDiagram
     ledger_entries { text kind  int amount_paise  int reverses }
 ```
 
-## What works today (27 Nov)
+## What works today (29 Nov)
 
 | Part | State |
 |---|---|
-| `docker compose up` with **no keys** shows the main screen, a "key not set" banner and the full **keyless sample** (11 steps, synthetic Bulbul voice) | ✅ Checked from a fresh clone, and by CI on every push |
+| `docker compose up` with **no keys** shows the main screen, a "key not set" banner and the full **keyless sample** (12 steps, synthetic Bulbul voice) | ✅ Checked from a fresh clone, and by CI on every push |
 | **Live voice agent** (Pipecat + Sarvam realtime STT, sarvam-105b with tools, Bulbul TTS), barge-in, 0.3-1.2 s replies | ✅ Working with a key; checked end to end in Docker |
 | Typed messages and **forwarded voice notes** (cut at pauses, Sarvam STT) | ✅ Working; tested on a real customer's Hindi note |
 | Order engine, guardrails, "sari" confirm, merging pieces | ✅ Unit-tested |
 | **GST tax invoice**, packing list, **khata** with undo, monthly GST CSV | ✅ Unit-tested; invoice checked in a browser |
 | Read-back in Tamil, Hindi, Malayalam, Kannada and English | ✅ Malayalam and Kannada wording still to be checked by native speakers |
-| **Eval:** 13 conversations through the real AI | ✅ **11-12/13 fully correct, 0 wrong lines saved**, p50 about 0.4 s per turn ([report](docs/round2/05-evalset.md)) |
-| Tests | ✅ 377 passing |
+| **Eval:** 13 conversations through the real AI | ✅ **12/13 fully correct on the final run (11/13 on one earlier run), 0 wrong lines saved**, p50 about 0.4 s per typed turn; 12 of the 13 cases are synthetic ([report](docs/round2/05-evalset.md)) |
+| Catalogue sets, stock from bills, duplicate-note refusal, Today / Customers / Stock screens | ✅ Unit-tested; checked in a browser at phone and laptop size |
+| Tests | ✅ 395 passing |
 
 ## Run it in one command
 
@@ -95,9 +108,11 @@ docker compose up --build
 
 Open **http://localhost:8000**.
 
-- **No key needed to look around:** press **Try the sample** to step through a whole day: a Tamil order in two
-  pieces, "சரி", a forwarded Hindi note (the agent asks for the customer), the GST invoice, a UPI payment and *"what's
-  still to ship?"*. It uses saved AI answers and a synthetic voice, all through the real agent and rules.
+- **No key needed to look around:** press **Try the sample** to follow one order arriving over four days: a Tamil
+  line after a phone call ("2 sets"), a buyer's forwarded Hindi note joining the same order, the same note forwarded
+  again and refused, a correction ("not 24, thirty"), the GST invoice, stock going 800 → 764, a UPI part payment and
+  a stock question. It uses saved AI answers and a synthetic voice, all through the real agent and rules, with an
+  English line under every Tamil sentence.
 - **Live voice:** copy `.env.example` to `.env`, set `SARVAM_API_KEY` (from [sarvam.ai](https://www.sarvam.ai/)),
   and run `docker compose up --build` again. Then tap **Talk** (use headphones, or the agent may hear itself).
 - The shop details on the invoice (`data/shop.json`) are **made up** for the demo.

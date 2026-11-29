@@ -128,3 +128,62 @@ table.book .num { text-align: right; white-space: nowrap; }
 .book-head span { color: var(--muted); font-size: .8rem; }
 .said { display: block; font-size: .75rem; color: var(--muted); font-style: italic; }
 table.book td:nth-child(2) { white-space: nowrap; }
+
+/* ---- 29 Nov: Today / Customers / Stock. Each customer is a page of the shop's ruled account book: the red margin
+   holds when and how each piece of the order arrived, the entry holds the words and what they changed. ---- */
+:root { --margin-red: #c62828; --due: #9c2a1f; }
+.row.tap { width: 100%; text-align: left; border: 0; cursor: pointer; font: inherit; color: inherit; }
+.row.tap:hover { box-shadow: inset 0 0 0 2px var(--rule); }
+.row.tap:disabled { cursor: default; }
+.row .amt.due, .cust-bal .amt.due { color: var(--due); }
+.group { margin: 4px 0 16px; }
+.group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 2px 6px; }
+.group-head h3 { margin: 0; font-size: .95rem; color: #3b4a54; }
+.group-note { font-weight: 700; color: var(--due); font-variant-numeric: tabular-nums; }
+.back { margin: 0 0 10px; }
+.cust-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;
+             background: #fff; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+.cust-head h3 { margin: 0; font-size: 1.25rem; }
+.cust-head .sub { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+.cust-bal { display: grid; justify-items: end; gap: 6px; }
+.cust-bal .amt { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.remind { background: var(--head); color: #fff; border-radius: 18px; padding: 6px 12px; font-size: .85rem;
+          font-weight: 600; text-decoration: none; }
+
+.ledger { background: var(--paper); color: var(--ink); border-radius: 4px; margin: 0 0 14px; padding: 10px 12px 10px 0;
+          background-image: linear-gradient(to right, transparent 86px, var(--margin-red) 86px 87px, transparent 87px 90px,
+                                            var(--margin-red) 90px 91px, transparent 91px),
+                            repeating-linear-gradient(to bottom, transparent 0 27px, var(--rule) 27px 28px);
+          box-shadow: 0 2px 0 #c9d3e6, 0 3px 10px rgba(31, 58, 147, .10); }
+.ledger > header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 0 0 6px 100px; }
+.ledger > header a { color: var(--head); font-weight: 600; }
+.ledger > header span { color: #5d6f9e; font-size: .9rem; }
+.ledger .book, .ledger > .sub { margin-left: 100px; width: calc(100% - 100px); }
+.ledger > .sub { color: #5d6f9e; font-size: .85rem; margin-top: 6px; }
+.pieces { list-style: none; margin: 0 0 8px; padding: 0; }
+.piece { display: grid; grid-template-columns: 86px 1fr; column-gap: 14px; padding: 6px 0; }
+.piece + .piece { border-top: 1px dashed var(--rule); }
+.piece .margin { font-size: .75rem; line-height: 1.3; text-align: right; padding-right: 8px; color: var(--margin-red);
+                 font-variant-numeric: tabular-nums; }
+.piece .margin small { display: block; color: #5d6f9e; font-size: .72rem; }
+.piece .entry q { display: block; font-style: italic; font-size: .9rem; color: #33447a; quotes: "“" "”"; }
+.changed { margin: 4px 0 0; padding: 0; list-style: none; font-weight: 600; font-size: .9rem; }
+.changed li::before { content: "+ "; color: var(--added); }
+.ledger.billed, .ledger.shipped { opacity: .97; }
+.stock td .sizes { display: block; font-size: .78rem; color: var(--muted); }
+.stock .strong { font-weight: 700; color: var(--ink); }
+@media (max-width: 420px) {
+  .ledger { background-image: linear-gradient(to right, transparent 70px, var(--margin-red) 70px 71px, transparent 71px 74px,
+                                              var(--margin-red) 74px 75px, transparent 75px),
+                              repeating-linear-gradient(to bottom, transparent 0 27px, var(--rule) 27px 28px); }
+  .piece { grid-template-columns: 70px 1fr; }
+  .ledger > header { padding-left: 84px; }
+  .ledger .book, .ledger > .sub { margin-left: 84px; width: calc(100% - 84px); }
+}
+.ledger .book { border-left: 0; font-size: .88rem; background: transparent; }
+.ledger .book td { padding: 4px 6px 4px 0; vertical-align: top; }
+.ledger .book td:first-child { width: 42%; }
+.ledger .book td:nth-child(2) { color: #33447a; }
+.ledger table.book td:nth-child(2) { white-space: normal; }
+.bubble .english { margin: 3px 0 0; font-size: .82rem; color: #54656f; font-style: italic; }
+.bubble, .slip { scroll-margin-bottom: var(--dock, 200px); scroll-margin-top: 80px; }

@@ -9,8 +9,8 @@ def cat():
     return Catalog.load("data/items.json")
 
 
-def test_load_has_13_items(cat):
-    assert len(cat.all()) == 13
+def test_load_has_14_items(cat):
+    assert len(cat.all()) == 14
 
 
 def test_get_by_code(cat):

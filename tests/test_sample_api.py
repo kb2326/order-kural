@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-STEPS = 11
+STEPS = 12
 
 
 @pytest.fixture(autouse=True)
@@ -22,18 +22,26 @@ def test_sample_runs_all_steps_without_key(client):
     assert [s["index"] for s in steps] == list(range(1, STEPS + 1)) and steps[0]["total"] == STEPS
     assert all(s["spoken"] for s in steps)
     assert steps[0]["label"] == "Sample: saved AI results · synthetic voice"
-    assert "₹2,982" in steps[0]["spoken"][0] and steps[0]["slip"]["pending"]["customer"] == "Kerala Fancy"
-    assert steps[3]["spoken"] == ["இது எந்த கஸ்டமருக்கு?"]
+    assert "₹5,052" in steps[0]["spoken"][0] and steps[0]["slip"]["pending"]["customer"] == "Kerala Fancy"
+    assert "M 12, L 12, XL 12" in steps[0]["spoken"][0]  # "2 sets" became sizes from the catalogue's 6-6-6
+    assert "₹8,652" in steps[2]["spoken"][0]  # the forwarded note merged into the same open order
 
 
-def test_sample_ends_with_bill_and_balance(client):
+def test_sample_refuses_the_same_note_twice(client):
     steps = run_sample(client)
-    assert steps[7]["bill_number"] == 1
-    assert "₹1,911" in steps[9]["spoken"][0]  # 6,582 + 5% IGST = 6,911 invoiced - 5,000 paid
-    assert "Sri Murugan Tex" in steps[10]["spoken"][0]
+    assert steps[4]["spoken"] == ["இந்த வாய்ஸ் நோட் ஏற்கனவே Kerala Fancy ஆர்டர்ல சேர்த்தாச்சு. மறுபடி சேர்க்கல."]
+    assert steps[4]["slip"]["pending"] is None
+    assert "Print palazzo 30" in steps[5]["spoken"][0] and "₹9,060" in steps[5]["spoken"][0]
+
+
+def test_sample_ends_with_bill_stock_and_balance(client):
+    steps = run_sample(client)
+    assert steps[8]["bill_number"] == 1
+    assert "₹4,513" in steps[10]["spoken"][0]  # 9,060 + 5% IGST = 9,513 invoiced - 5,000 paid
+    assert "764" in steps[11]["spoken"][0]  # 800 in stock - 36 billed
     bill = client.get("/api/bills/1").json()
-    assert bill["customer"] == "Kerala Fancy" and bill["total"] == "₹6,911.00" and bill["interstate"]
-    assert [c["name"] for c in client.get("/api/customers").json()] == ["Kerala Fancy", "Sri Murugan Tex"]
+    assert bill["customer"] == "Kerala Fancy" and bill["total"] == "₹9,513.00" and bill["interstate"]
+    assert [c["name"] for c in client.get("/api/customers").json()] == ["Kerala Fancy"]
 
 
 def test_sample_bill_page_uses_sample_session(client):
@@ -85,7 +93,28 @@ def test_books_keep_every_word_each_line_came_from(client):
     run_sample(client)
     books = client.get("/api/books").json()
     kerala = next(o for o in books["orders"] if o["customer"] == "Kerala Fancy")
-    said = kerala["lines"][0]["said"]
-    assert "Print palazzo" in said and "kids palazzo set" in said  # piece 1 and piece 2, merged
-    murugan = next(o for o in books["orders"] if o["customer"] == "Sri Murugan Tex")
-    assert "Forwarded voice note from a buyer" in murugan["lines"][0]["said"]
+    said = {l["item"]: l["said"] for l in kerala["lines"]}
+    assert "Stripes crop" in said["Stripes collar crop T-shirt"]
+    assert "Forwarded voice note from a buyer" in said["Kids palazzo set"]
+    assert "முப்பது" in said["Print palazzo"]  # the line keeps the words of its latest change
+
+
+def test_customer_page_shows_the_order_arriving_in_pieces(client):
+    run_sample(client)
+    cid = client.get("/api/customers").json()[0]["id"]
+    [order] = client.get(f"/api/customers/{cid}").json()["past"]
+    assert [t["kind"] for t in order["timeline"]] == ["Said by owner", "Forwarded voice note", "Said by owner"]
+    assert order["timeline"][2]["changes"] == ["Print palazzo: 24 → 30"]
+
+
+def test_sample_routes_never_touch_the_live_shop(client):
+    """29 Nov (Chrome check): a sample step sent without a sample session wrote into the live database, and a reset
+    without one would have wiped it. Both are refused now."""
+    from app.domain.order import Order
+    live = client.app.state.pieces.store
+    live.save_order(Order(id=None, customer_name="Real Shop", city="Erode", state="open", transport=None,
+                          payment=None, lines=[]))
+    del client.headers["X-Sample-Session"]
+    assert client.post("/api/sample/reset").status_code == 400
+    assert client.post("/api/sample/next").status_code == 400
+    assert [o.customer_name for o in live.open_orders()] == ["Real Shop"]

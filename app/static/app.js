@@ -25,7 +25,7 @@ function remembered(key) {
 
 const AGENT_SESSION = remembered("kural-agent-session");
 let SAMPLE_SESSION = newId();
-const state = { mode: "live", keyReady: false, voice: null, botBubble: null };
+const state = { mode: "live", keyReady: false, voice: null, botBubble: null, customer: null };
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const money = (paise) => rupees.format(paise / 100).replace(/\.00$/, "");
 const FLAG_TEXT = { below_min: "below minimum", sizes_missing: "sizes missing", rate_off_list: "rate differs from list" };
@@ -43,15 +43,30 @@ async function api(path, { method = "GET", json, form } = {}) {
 }
 
 // ---- conversation ---------------------------------------------------------------------------------------------
-function bubble(who, text, meta) {
+function bubble(who, text, meta, english) {
   $("chat-empty")?.remove();
-  const b = el("div", { class: `bubble ${who}` }, el("p", { class: "voice" }, text), meta ? el("p", { class: "meta" }, meta) : null);
+  const b = el("div", { class: `bubble ${who}` }, el("p", { class: "voice" }, text),
+    english && english !== text ? el("p", { class: "english" }, english) : null,
+    meta ? el("p", { class: "meta" }, meta) : null);
   $("chat").append(b);
-  b.scrollIntoView({ behavior: "smooth", block: "end" });
+  showLatest();
   return b;
 }
-const owner = (text, meta) => { state.botBubble = null; return bubble("owner", text, meta); };
-const bot = (text, meta) => { state.botBubble = null; return bubble("bot", text, meta); };
+
+// Keep the newest thing in view above the bottom bar: the slip waiting for sari if there is one, else the last
+// bubble. Instant scroll: several smooth scrolls in a row cancel each other (29 Nov review).
+function showLatest() {
+  const dock = document.querySelector(".dock");
+  if (dock) {
+    document.querySelector("main").style.paddingBottom = `${dock.offsetHeight + 24}px`;
+    document.documentElement.style.setProperty("--dock", `${dock.offsetHeight + 12}px`);  // scroll stops above the bar
+  }
+  const slip = $("slip").firstElementChild;
+  const last = slip || [...document.querySelectorAll(".bubble")].pop();
+  if (last) last.scrollIntoView({ block: "end" });
+}
+const owner = (text, meta, en) => { state.botBubble = null; return bubble("owner", text, meta, en); };
+const bot = (text, meta, en) => { state.botBubble = null; return bubble("bot", text, meta, en); };
 function botPartial(text) {
   if (!state.botBubble) state.botBubble = bubble("bot", "");
   state.botBubble.querySelector(".voice").textContent += text;
@@ -105,6 +120,7 @@ function renderSlip(ui) {
     slip.append(el("p", { class: "hint" }, "Waiting for “சரி” (next step)"));
   }
   box.replaceChildren(slip);
+  showLatest();
 }
 
 async function tap(action) {
@@ -118,37 +134,148 @@ async function tap(action) {
   } catch (e) { bot(`Could not ${action}: ${e.message}`); }
 }
 
-// ---- panels: open orders, bills, khata -------------------------------------------------------------------------
+// ---- panels: Today, Customers (one notebook page each), Stock, Bills -----------------------------------------
 function billLink(n) {
   const q = state.mode === "sample" ? `?sample=${encodeURIComponent(SAMPLE_SESSION)}` : "";
   return `/bill/${n}${q}`;
 }
 
+function showTab(name) {
+  for (const t of document.querySelectorAll('[role="tab"]')) {
+    const on = t.dataset.panel === name;
+    t.setAttribute("aria-selected", String(on));
+    $(`panel-${t.dataset.panel}`).hidden = !on;
+  }
+}
+
+function openCustomer(id) {
+  state.customer = id;
+  showTab("customers");
+  refreshPanels();
+  $("panel-customers").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 async function refreshPanels() {
   try {
-    const [orders, bills, customers, books] = await Promise.all([api("/api/orders"), api("/api/bills"),
-      api("/api/customers"), api("/api/books")]);
-    renderBooks(books);
-    $("panel-orders").replaceChildren(...(orders.length ? orders.map((o) => el("div", { class: "row" },
-      el("span", { class: "name" }, o.customer_name), el("span", { class: "amt" }, o.total),
-      el("span", { class: "sub" }, [o.city, `${o.line_count} ${o.line_count === 1 ? "item" : "items"}`].filter(Boolean).join(" · "))))
-      : [el("p", { class: "muted" }, "No open orders.")]));
-    $("panel-bills").replaceChildren(...(bills.length ? bills.map((b) => el("div", { class: "row" },
-      el("a", { class: "name", href: billLink(b.number), target: "_blank" }, `Invoice ${b.number} · ${b.customer}`),
-      el("span", { class: "amt" }, b.total),
-      el("span", { class: "sub" }, b.voided ? "undone" : b.created_at.slice(0, 10)),
-      el("span", { class: "row-actions" }, shareButton(b.number))))
-      : [el("p", { class: "muted" }, "No invoices yet. Say “bill it” after an order is saved.")]),
-      reportLink());
-    $("panel-khata").replaceChildren(...(customers.length ? customers.map((c) => {
-      const undo = el("button", { class: "link" }, "Undo last");
-      undo.addEventListener("click", () => undoLast(c));
-      return el("div", { class: "row" }, el("span", { class: "name" }, c.name),
-        el("span", { class: `amt ${c.balance_paise < 0 ? "advance" : ""}` }, c.balance_paise < 0 ? `Advance ${c.balance.replace("-", "")}` : c.balance),
-        el("span", { class: "sub" }, c.balance_paise > 0 ? "owes the shop" : c.balance_paise < 0 ? "paid in advance" : "settled"),
-        el("span", { class: "row-actions" }, undo));
-    }) : [el("p", { class: "muted" }, "No customers yet.")]));
+    const [today, customers, stock, bills] = await Promise.all([api("/api/today"), api("/api/customers"),
+      api("/api/stock"), api("/api/bills")]);
+    renderToday(today);
+    renderStock(stock);
+    renderBills(bills);
+    const page = state.customer && customers.some((c) => c.id === state.customer)
+      ? await api(`/api/customers/${state.customer}`) : null;
+    if (page) renderCustomer(page); else { state.customer = null; renderCustomers(customers); }
   } catch (e) { /* panels are a convenience; the conversation still works */ }
+}
+
+function tapRow(id, ...children) {
+  const row = el("button", { class: "row tap", type: "button" }, ...children);
+  if (id) row.addEventListener("click", () => openCustomer(id)); else row.disabled = true;
+  return row;
+}
+
+function group(title, note, rows, empty) {
+  return el("section", { class: "group" },
+    el("div", { class: "group-head" }, el("h3", {}, title), note ? el("span", { class: "group-note" }, note) : null),
+    ...(rows.length ? rows : [el("p", { class: "muted" }, empty)]));
+}
+
+// Today: what needs the owner now, each row opens that customer's page.
+function renderToday(t) {
+  $("panel-today").replaceChildren(
+    group("Bill these orders", null, t.to_bill.map((o) => tapRow(o.id,
+      el("span", { class: "name" }, o.customer), el("span", { class: "amt" }, o.value),
+      el("span", { class: "sub" }, `${o.pcs} pcs on the open order`))),
+      "No open orders. Say an order, or forward a buyer's voice note."),
+    group("Send these goods", null, t.to_send.map((o) => tapRow(o.id,
+      el("span", { class: "name" }, o.customer), el("span", { class: "amt" }, o.invoice_no || ""),
+      el("span", { class: "sub" }, o.transport ? `Billed, to go by ${o.transport}` : "Billed, transport not said"))),
+      "Nothing billed is waiting to go."),
+    group("Collect this money", t.dues.length ? `${t.due_total} in all` : null, t.dues.map((d) => tapRow(d.id,
+      el("span", { class: "name" }, d.customer), el("span", { class: "amt due" }, d.balance),
+      el("span", { class: "sub" }, "owes the shop"))), "Nobody owes the shop."),
+    t.low_stock.length ? group("Running low", null, t.low_stock.map((s) => el("div", { class: "row" },
+      el("span", { class: "name" }, s.item), el("span", { class: "amt" }, `${s.available} pcs`),
+      el("span", { class: "sub" }, `${s.on_open_orders} already on open orders`))), "") : "");
+}
+
+// Customers: the customer notebook. Tap a name to open that customer's page.
+function renderCustomers(list) {
+  $("panel-customers").replaceChildren(...(list.length ? list.map((c) => tapRow(c.id,
+    el("span", { class: "name" }, c.name),
+    el("span", { class: `amt ${c.balance_paise > 0 ? "due" : ""}` },
+      c.balance_paise > 0 ? `owes ${c.balance}` : c.balance_paise < 0 ? `advance ${c.balance}` : "settled"),
+    el("span", { class: "sub" }, [c.city, c.open_pcs ? `open order ${c.open_pcs} pcs, ${c.open_value}` : "no open order",
+      c.open_pieces > 1 ? `built from ${c.open_pieces} pieces` : null].filter(Boolean).join(", "))))
+    : [el("p", { class: "muted" }, "No customers yet. The first order you say makes the first page.")]));
+}
+
+// One customer's page: like the notebook page, but the margin shows how the order arrived, piece by piece.
+function renderCustomer(p) {
+  const back = el("button", { class: "link back", type: "button" }, "‹ All customers");
+  back.addEventListener("click", () => { state.customer = null; refreshPanels(); });
+  const head = el("div", { class: "cust-head" },
+    el("div", {}, el("h3", {}, p.name), el("p", { class: "sub" }, p.city || "")),
+    el("div", { class: "cust-bal" },
+      el("span", { class: `amt ${p.balance_paise > 0 ? "due" : ""}` },
+        p.balance_paise > 0 ? `owes ${p.balance}` : p.balance_paise < 0 ? `advance ${p.balance}` : "settled"),
+      p.reminder ? el("a", { class: "remind", target: "_blank", rel: "noopener",
+        href: `https://wa.me/?text=${encodeURIComponent(p.reminder)}` }, "Send reminder on WhatsApp") : null));
+  const orders = [...p.open, ...p.past].map(orderPage);
+  const undo = el("button", { class: "link", type: "button" }, "Undo the last bill or payment");
+  undo.addEventListener("click", () => undoLast({ id: p.id, name: p.name }));
+  const khata = el("section", { class: "group" },
+    el("div", { class: "group-head" }, el("h3", {}, "Khata")),
+    p.khata.length ? el("table", { class: "book" }, el("tbody", {}, ...p.khata.map((e) => el("tr", {},
+      el("td", {}, e.at), el("td", {}, e.kind === "bill" ? "Bill" : e.kind === "payment" ? `Paid${e.mode ? `, ${e.mode.toUpperCase()}` : ""}` : "Undone"),
+      el("td", { class: "num" }, `${e.kind === "bill" ? "+" : "−"} ${e.amount}`)))))
+      : el("p", { class: "muted" }, "No bills or payments yet."),
+    p.khata.length ? undo : null);
+  $("panel-customers").replaceChildren(back, head, ...orders, khata);
+}
+
+const STATE_WORD = { open: "Open order", billed: "Billed, not sent", shipped: "Sent", cancelled: "Cancelled" };
+
+function orderPage(o) {
+  const pieces = o.timeline.map((t) => el("li", { class: "piece" },
+    el("span", { class: "margin" }, t.at, el("small", {}, t.kind)),
+    el("div", { class: "entry" }, el("q", {}, t.words),
+      el("ul", { class: "changed" }, ...t.changes.map((c) => el("li", {}, c))))));
+  const lines = el("table", { class: "book" }, el("tbody", {}, ...o.lines.map((l) => el("tr", {},
+    el("td", {}, l.item), el("td", {}, l.qty), el("td", { class: "num" }, l.amount)))));
+  const foot = [o.transport && `Transport ${o.transport}`, o.payment && `Payment ${o.payment}`].filter(Boolean).join(", ");
+  return el("article", { class: `ledger ${o.state}` },
+    el("header", {}, el("b", {}, STATE_WORD[o.state] || o.state),
+      o.bill_number ? el("a", { href: billLink(o.bill_number), target: "_blank" }, `Invoice ${o.invoice_no}, ${o.invoice_total}`)
+        : el("span", {}, `${o.pcs} pcs, ${o.subtotal} before GST`)),
+    o.timeline.length ? el("ol", { class: "pieces", "aria-label": "How this order arrived" }, ...pieces) : null,
+    lines, foot ? el("p", { class: "sub" }, foot) : null);
+}
+
+// Stock: the shelf, worked out from the bills (no stock book needed).
+function renderStock(rows) {
+  const counted = rows.filter((r) => r.available !== null);
+  const other = rows.filter((r) => r.available === null);
+  $("panel-stock").replaceChildren(
+    el("table", { class: "book stock" },
+      el("thead", {}, el("tr", {}, el("th", {}, "Item"), el("th", { class: "num" }, "On shelf"),
+        el("th", { class: "num" }, "On open orders"), el("th", { class: "num" }, "Billed"))),
+      el("tbody", {}, ...counted.map((r) => el("tr", {},
+        el("td", {}, r.name, el("span", { class: "sizes" }, [r.set && `set ${r.set}`, `${r.rate}`, r.min_qty ? `MOQ ${r.min_qty}` : null].filter(Boolean).join(", "))),
+        el("td", { class: "num strong" }, r.available), el("td", { class: "num" }, r.on_open_orders),
+        el("td", { class: "num" }, r.billed))))),
+    el("p", { class: "foot" }, "Opening stock comes from your catalogue. A bill takes pieces off the shelf; undoing the bill puts them back."),
+    other.length ? el("p", { class: "muted" }, `Not counted yet: ${other.map((r) => r.name).join(", ")}.`) : null);
+}
+
+function renderBills(bills) {
+  $("panel-bills").replaceChildren(...(bills.length ? bills.map((b) => el("div", { class: "row" },
+    el("a", { class: "name", href: billLink(b.number), target: "_blank" }, `Invoice ${b.number}, ${b.customer}`),
+    el("span", { class: "amt" }, b.total),
+    el("span", { class: "sub" }, b.voided ? "undone" : b.created_at.slice(0, 10)),
+    el("span", { class: "row-actions" }, shareButton(b.number))))
+    : [el("p", { class: "muted" }, "No invoices yet. Say “bill it” after an order is saved.")]),
+    reportLink());
 }
 
 function reportLink() {
@@ -164,33 +291,6 @@ function reportLink() {
     });
   }
   return a;
-}
-
-// The two paper notebooks, as records: the customer book and the order book (each line keeps the words it came from).
-function renderBooks(books) {
-  const box = $("panel-books");
-  if (!books.customers.length) { box.replaceChildren(el("p", { class: "muted" }, "Nothing in the books yet.")); return; }
-  const customerRows = books.customers.map((c) => el("tr", {},
-    el("td", {}, c.name), el("td", {}, [c.city, c.state].filter(Boolean).join(", ")),
-    el("td", {}, c.gstin || "—"), el("td", { class: "num" }, c.orders), el("td", { class: "num" }, c.balance)));
-  const orderCards = books.orders.map((o) => el("div", { class: "book-order" },
-    el("div", { class: "book-head" },
-      el("b", {}, `#${o.id} ${o.customer}`),
-      el("span", {}, [o.date, o.state, o.invoice_no].filter(Boolean).join(" · "))),
-    el("table", { class: "book" }, el("tbody", {}, ...o.lines.map((l, i) => el("tr", {},
-      el("td", {}, l.item, el("span", { class: "said" },
-        l.said && (i === 0 || l.said !== o.lines[i - 1].said) ? `🎤 “${l.said}”` : "")),
-      el("td", {}, l.qty), el("td", { class: "num" }, l.amount))))),
-    el("p", { class: "sub" }, [o.transport && `Transport ${o.transport}`, o.payment && `Payment ${o.payment}`]
-      .filter(Boolean).join(" · "))));
-  box.replaceChildren(
-    el("h3", { class: "book-title" }, "Customer book"),
-    el("table", { class: "book" },
-      el("thead", {}, el("tr", {}, el("th", {}, "Customer"), el("th", {}, "Place"), el("th", {}, "GSTIN"),
-        el("th", { class: "num" }, "Orders"), el("th", { class: "num" }, "Balance"))),
-      el("tbody", {}, ...customerRows)),
-    el("h3", { class: "book-title" }, "Order book"),
-    ...orderCards);
 }
 
 function shareButton(number) {
@@ -236,14 +336,15 @@ async function uploaded(file) {
   try {
     if (state.voice && state.voice.open) {
       const t = await api("/api/agent/transcribe", { method: "POST", form });
-      note.querySelector(".voice").textContent = `📎 ${t.transcript}`;
-      note.querySelector(".meta").textContent = "forwarded voice note";
+      note.querySelector(".voice").textContent = `📎 ${t.transcript || file.name}`;
+      note.querySelector(".meta").textContent = t.duplicate ? "forwarded again: not added" : "forwarded voice note";
+      if (t.duplicate) { t.spoken.forEach((s) => bot(s)); return; }
       state.voice.send({ type: "note", text: t.transcript });
       return;
     }
     const r = await api("/api/agent/upload", { method: "POST", form });
-    note.querySelector(".voice").textContent = `📎 ${r.transcript}`;
-    note.querySelector(".meta").textContent = "forwarded voice note";
+    note.querySelector(".voice").textContent = `📎 ${r.transcript || file.name}`;
+    note.querySelector(".meta").textContent = r.duplicate ? "forwarded again: not added" : "forwarded voice note";
     r.spoken.forEach((s, i) => bot(s, i === r.spoken.length - 1 ? turnMeta(r) : null));
     renderSlip(r.ui);
     refreshPanels();
@@ -295,18 +396,19 @@ async function sampleNext() {
   $("sample-next").disabled = true;
   try {
     const s = await api("/api/sample/next", { method: "POST" });
-    owner(s.user_text, `Step ${s.index} of ${s.total} · ${s.label}`);
-    s.spoken.forEach((t) => bot(t));
+    owner(s.user_text, [s.scene, `step ${s.index} of ${s.total}`].filter(Boolean).join(", "), s.user_en);
+    s.spoken.forEach((t, i) => bot(t, null, (s.spoken_en || [])[i]));
     if (s.bill_number) {
       const b = bubble("bot", "");
       b.querySelector(".voice").append(el("a", { href: billLink(s.bill_number), target: "_blank" }, `Open tax invoice ${s.bill_number} and packing list`));
     }
     renderSlip(s.slip);
+    showLatest();
     refreshPanels();
     playInOrder([s.user_audio_url, s.bot_audio_url]);
     if (s.index === s.total) {
       $("sample-next").hidden = true;
-      bot("That is the whole flow: order in pieces, sari, GST invoice, khata, and a question. Leave the sample to use the real shop.");
+      bot("That is the whole flow: one order arriving in pieces over days, the same note refused, a correction, sari, GST invoice, stock, khata. Open Customers to see the order's page.");
     }
   } catch (e) {
     if (e.status === 409) $("sample-next").hidden = true;
@@ -358,11 +460,8 @@ async function loadStatus() {
 
 for (const tab of document.querySelectorAll('[role="tab"]')) {
   tab.addEventListener("click", () => {
-    for (const t of document.querySelectorAll('[role="tab"]')) {
-      const on = t === tab;
-      t.setAttribute("aria-selected", String(on));
-      $(`panel-${t.dataset.panel}`).hidden = !on;
-    }
+    if (tab.dataset.panel === "customers" && state.customer) { state.customer = null; refreshPanels(); }
+    showTab(tab.dataset.panel);
   });
 }
 $("talk").addEventListener("click", toggleTalk);

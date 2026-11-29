@@ -1,5 +1,5 @@
 {
-  "_note": "Rates from the shop's real notebook (Nov 2026), except where rate_note says estimate.",
+  "_note": "Rates from the shop's real notebook (Nov 2026), except where rate_note says estimate. set_ratio, stock_pcs and fabric come from the shop's catalogue messages to buyers (29 Nov 2026).",
   "items": [
     {
       "code": "BTS",
@@ -52,15 +52,19 @@
     },
     {
       "code": "PNS",
-      "name": "Pant set",
+      "name": "Kids pant set",
       "aliases": [
+        "kids pant set",
         "pant set"
       ],
       "category": "pants",
       "rate_rupees": 95,
       "hsn": "6104",
       "min_kind": "total",
-      "min_qty": 24
+      "min_qty": 24,
+      "fabric": "Interlock cotton, stripes",
+      "size_range": "1-5 yrs",
+      "stock_pcs": 2500
     },
     {
       "code": "STP",
@@ -146,6 +150,30 @@
       "hsn": "6104",
       "min_kind": "per_size",
       "min_qty": 10
+    },
+    {
+      "code": "SCT",
+      "name": "Stripes collar crop T-shirt",
+      "aliases": [
+        "stripes crop",
+        "stripe crop",
+        "collar crop",
+        "stripes crop top",
+        "stripes crop tshirt",
+        "crop tshirt"
+      ],
+      "category": "women",
+      "rate_rupees": 95,
+      "hsn": "6109",
+      "min_kind": "total",
+      "min_qty": 18,
+      "fabric": "Polyester, designed",
+      "set_ratio": {
+        "M": 6,
+        "L": 6,
+        "XL": 6
+      },
+      "stock_pcs": 800
     },
     {
       "code": "CRT",

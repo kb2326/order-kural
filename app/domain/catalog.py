@@ -19,6 +19,8 @@ class Item:
     hsn: str
     min_kind: Literal["per_size", "total", "none"]
     min_qty: int
+    set_ratio: tuple[tuple[str, int], ...] = ()  # one set, e.g. (("M", 6), ("L", 6), ("XL", 6)); empty = no sets
+    stock_pcs: int | None = None  # opening stock from the catalogue; None = not tracked
 
 
 def normalise(text: str) -> str:
@@ -51,7 +53,8 @@ class Catalog:
         return cls([
             Item(code=r["code"], name=r["name"], aliases=tuple(r.get("aliases", [])), category=r["category"],
                  rate_paise=int(r["rate_rupees"]) * 100, hsn=r["hsn"], min_kind=r["min_kind"],
-                 min_qty=int(r["min_qty"]))
+                 min_qty=int(r["min_qty"]), set_ratio=tuple((s, int(q)) for s, q in r.get("set_ratio", {}).items()),
+                 stock_pcs=r.get("stock_pcs"))
             for r in raw["items"]
         ])
 

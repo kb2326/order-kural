@@ -93,7 +93,7 @@ def bill_page(number: int, request: Request, sample: str = "") -> str:
   A/c No: {e(bank['account'])}<br>IFSC: {e(bank['ifsc'])}</div>
  <div class=small>Terms &amp; Conditions<ol>{terms}</ol></div>
 </div>
-<div class=grid><div>Rupees <span class=hand>{e(b['amount_in_words'])}</span></div>
+<div class=grid><div>Amount in words: <span class=hand>{e(b['amount_in_words'])}</span></div>
  <div class=sign>For {e(shop['name'])}<br><br><span class=small>Authorised Signatory</span></div></div>
 </div>
 <h2>Packing list · {e(b['invoice_no'])} · {e(b['buyer_name'])}</h2>
