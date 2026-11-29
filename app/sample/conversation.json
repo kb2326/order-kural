@@ -1,17 +1,21 @@
 {
-  "_note": "Made-up customers. Each step is what the owner says and the tool calls the AI made for it (saved AI results), replayed through the real agent so the whole flow runs with no API key. Audio is synthetic (Sarvam Bulbul).",
+  "_note": "Made-up customers. One order arriving in pieces over days, as it really does: a line after a phone call, a buyer's forwarded voice note, the same note forwarded again by mistake, a correction, then bill, stock, payment. Each step is what the owner says and the tool calls the AI made for it (saved AI results), replayed through the real agent so the whole flow runs with no API key. Audio is synthetic (Sarvam Bulbul).",
   "steps": [
     {
-      "user_text": "கேரளா ஃபேன்சி, பாலக்காடு. Print palazzo ரெண்டு dozen. Crop top S M L ஒவ்வொன்னும் six.",
+      "scene": "Monday, after a phone call",
+      "user_text": "கேரளா ஃபேன்சி, பாலக்காடு. Stripes crop ரெண்டு set. Print palazzo ரெண்டு dozen.",
       "language": "ta-IN",
       "tool_calls": [
         {"name": "add_to_order", "args": {"customer": "Kerala Fancy", "city": "Palakkad", "items": [
-          {"name_as_spoken": "print palazzo", "item_code": "PRP", "quantity_total": 24},
-          {"name_as_spoken": "crop top", "item_code": "CRT", "sizes": {"S": 6, "M": 6, "L": 6}}]}}
+          {"name_as_spoken": "stripes crop", "item_code": "SCT", "sets": 2},
+          {"name_as_spoken": "print palazzo", "item_code": "PRP", "quantity_total": 24}]}}
       ]
     },
+    {"scene": "Monday", "user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
     {
-      "user_text": "அப்புறம் kids palazzo set S M L ஒவ்வொன்னும் பத்து. KPN transport, credit.",
+      "scene": "Tuesday, the buyer's voice note, forwarded",
+      "note": true,
+      "user_text": "Forwarded voice note from a buyer: Namaste bhaiya, Kerala Fancy se bol raha hoon. Kids palazzo set S M L das das piece bhej dijiye. KPN transport se bhejna, payment credit.",
       "language": "ta-IN",
       "tool_calls": [
         {"name": "add_to_order", "args": {"customer": "Kerala Fancy", "items": [
@@ -19,32 +23,34 @@
           "transport": "KPN", "payment": "credit"}}
       ]
     },
-    {"user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
+    {"scene": "Tuesday", "user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
     {
-      "user_text": "Forwarded voice note from a buyer: Namaste, girls pant 1 se 10 saal 50 piece, girls T-shirt 1 se 10 saal 50 piece. Girnar Transport se bhej dijiye, account number bhejiye, payment kar dunga.",
-      "language": "ta-IN",
-      "tool_calls": [],
-      "assistant_text": "இது எந்த கஸ்டமருக்கு?"
-    },
-    {
-      "user_text": "ஸ்ரீ முருகன் டெக்ஸ், ஈரோடு",
+      "scene": "Wednesday, the same note forwarded again by mistake",
+      "note": true,
+      "user_text": "Forwarded voice note from a buyer: Namaste bhaiya, Kerala Fancy se bol raha hoon. Kids palazzo set S M L das das piece bhej dijiye. KPN transport se bhejna, payment credit.",
       "language": "ta-IN",
       "tool_calls": [
-        {"name": "add_to_order", "args": {"customer": "Sri Murugan Tex", "city": "Erode", "items": [
-          {"name_as_spoken": "girls pant", "item_code": "GPT", "sizes": {"1-10 yrs": 50}},
-          {"name_as_spoken": "girls t-shirt", "item_code": "GTS", "sizes": {"1-10 yrs": 50}}],
-          "transport": "Girnar Transport", "payment": "bank"}}
+        {"name": "add_to_order", "args": {"customer": "Kerala Fancy", "items": [
+          {"name_as_spoken": "kids palazzo set", "item_code": "KPS", "sizes": {"S": 10, "M": 10, "L": 10}}],
+          "transport": "KPN", "payment": "credit"}}
       ]
     },
-    {"user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
-    {"user_text": "Kerala Fancy-க்கு bill போடுங்க", "language": "ta-IN",
+    {
+      "scene": "Wednesday, after another call",
+      "user_text": "Kerala Fancy, print palazzo இருபத்தி நாலு இல்ல, முப்பது.",
+      "language": "ta-IN",
+      "tool_calls": [{"name": "change_line", "args": {"customer": "Kerala Fancy", "item_code": "PRP",
+                                                       "quantity_total": 30}}]
+    },
+    {"scene": "Wednesday", "user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
+    {"scene": "Thursday, goods packed", "user_text": "Kerala Fancy-க்கு bill போடுங்க", "language": "ta-IN",
      "tool_calls": [{"name": "bill_order", "args": {"customer": "Kerala Fancy"}}]},
-    {"user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
-    {"user_text": "Kerala Fancy ஐயாயிரம் UPI-ல கொடுத்தாங்க", "language": "ta-IN",
+    {"scene": "Thursday", "user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
+    {"scene": "Saturday, part payment", "user_text": "Kerala Fancy ஐயாயிரம் UPI-ல கொடுத்தாங்க", "language": "ta-IN",
      "tool_calls": [{"name": "record_payment", "args": {"customer": "Kerala Fancy", "amount_rupees": 5000,
                                                          "mode": "upi"}}]},
-    {"user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
-    {"user_text": "என்ன என்ன அனுப்பணும்?", "language": "ta-IN",
-     "tool_calls": [{"name": "ask_shop", "args": {"question": "to_ship"}}]}
+    {"scene": "Saturday", "user_text": "சரி", "language": "ta-IN", "tool_calls": [{"name": "confirm_pending", "args": {}}]},
+    {"scene": "Saturday, a new buyer asks", "user_text": "Stripes crop ஸ்டாக் எவ்வளவு இருக்கு?", "language": "ta-IN",
+     "tool_calls": [{"name": "ask_shop", "args": {"question": "stock", "item": "stripes crop"}}]}
   ]
 }

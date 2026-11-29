@@ -15,6 +15,7 @@ class AddLine(BaseModel):
     name_as_spoken: str
     sizes: dict[str, NonNegativeInt] = {}
     quantity_total: NonNegativeInt | None = None
+    sets: PositiveInt | None = None  # "2 sets": code turns it into sizes from the catalogue's set ratio
     rate_spoken: PositiveInt | None = None  # whole rupees, only if the speaker said a rate
 
 
@@ -23,6 +24,7 @@ class ChangeLine(BaseModel):
     item_code: str
     sizes: dict[str, NonNegativeInt] | None = None
     quantity_total: NonNegativeInt | None = None
+    sets: PositiveInt | None = None
     rate_spoken: PositiveInt | None = None
 
 

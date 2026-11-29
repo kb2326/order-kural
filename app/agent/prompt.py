@@ -29,6 +29,8 @@ Reading what he says:
   every size and never split a total yourself.
 - Live speech-to-text often writes "S aaru" as "SR" or "S R", "M aaru" as "MR", "XL aaru" as "XLR": read these as
   6 of that size. Size labels are only S, M, L, XL, XXL, free size, waist numbers or ages.
+- "N set" / "N sets" / "rendu set" for an item sold in sets (the item list shows "sold in sets of ...") goes in
+  "sets": {"sets": 2}. Never write out the sizes of a set yourself: code applies the shop's set ratio.
 - Age bands are size labels: "1 se 10 saal" / "1-10 years" -> {"1-10 yrs": 50}.
 - The customer is the shop name only ("Kerala Fancy"). Never put numbers, items or "-ku" in it.
 - If a town is said with the shop ("Kerala Fancy, Palakkad"), pass it as city: the GST invoice needs the place of
@@ -64,11 +66,16 @@ Examples (what he says -> the tool call you make):
    item_code="BTS", sizes={"L":8}) and remove_line(customer="Velan Stores", item_code="STP"). Act; do not ask.
 5. "Velan Stores paththayiram cash-a kuduthaanga" -> record_payment(customer="Velan Stores", amount_rupees=10000,
    mode="cash").
-6. "enna enna anuppanum?" -> ask_shop(question="to_ship")."""
+6. "enna enna anuppanum?" -> ask_shop(question="to_ship").
+7. "Velan Stores, collar crop moonu set" -> add_to_order(customer="Velan Stores",
+   items=[{"name_as_spoken":"collar crop","item_code":"SCT","sets":3}]).
+8. "kids pant set stock evlo?" -> ask_shop(question="stock", item="kids pant set")."""
 
 
 def system_prompt(catalog: Catalog, open_orders: list[Order]) -> str:
     items = "\n".join(f"{i.code}: {i.name}" + (f" (also: {', '.join(i.aliases)})" if i.aliases else "")
-                      + f", Rs {i.rate_paise // 100}" for i in catalog.all())
+                      + f", Rs {i.rate_paise // 100}"
+                      + (f", sold in sets of {' '.join(f'{s}{q}' for s, q in i.set_ratio)}" if i.set_ratio else "")
+                      for i in catalog.all())
     orders = "\n".join(f"#{o.id} {o.customer_name}" + (f", {o.city}" if o.city else "") for o in open_orders)
     return f"{RULES}\n\nItem list:\n{items}\n\nOpen orders:\n{orders or '(none)'}"

@@ -10,6 +10,7 @@ ITEM = {
         "sizes": {"type": "object", "additionalProperties": {"type": "integer"},
                   "description": "Size label to quantity, e.g. {\"S\": 6, \"M\": 6} or {\"1-10 yrs\": 50}"},
         "quantity_total": {"type": "integer", "description": "Only when no sizes were said"},
+        "sets": {"type": "integer", "description": "Only when the owner said a number of sets, e.g. '2 sets' -> 2. Do not work out the sizes yourself; the shop's set ratio is applied by code"},
         "rate_spoken": {"type": "integer", "description": "Rupees per piece, only if a rate was said"},
     },
     "required": ["name_as_spoken"],
@@ -37,7 +38,7 @@ TOOL_SPECS = [
     _fn("change_line", "Change the quantity or sizes of an item already in the order.",
         {"customer": CUSTOMER, "item_code": {"type": "string"},
          "sizes": {"type": "object", "additionalProperties": {"type": "integer"}},
-         "quantity_total": {"type": "integer"}}, ["customer", "item_code"]),
+         "quantity_total": {"type": "integer"}, "sets": {"type": "integer"}}, ["customer", "item_code"]),
     _fn("remove_line", "Remove an item from the order.", {"customer": CUSTOMER, "item_code": {"type": "string"}},
         ["customer", "item_code"]),
     _fn("set_detail", "Set transport (a carrier name like KPN or Girnar Transport), payment (cash, upi, credit, "
@@ -53,8 +54,8 @@ TOOL_SPECS = [
     _fn("mark_shipped", "The goods for a customer were sent (optionally by which transport).",
         {"customer": CUSTOMER, "transport": {"type": "string"}}, ["customer"]),
     _fn("ask_shop", "Answer a question about the shop: 'to_ship' = what is still to ship; 'customer' = a customer's "
-                    "open order and balance; 'item_count' = how many of an item were ordered this week.",
-        {"question": {"type": "string", "enum": ["to_ship", "customer", "item_count"]}, "customer": CUSTOMER,
+                    "open order and balance; 'item_count' = how many of an item were ordered this week; 'stock' = how many pieces of an item are in stock.",
+        {"question": {"type": "string", "enum": ["to_ship", "customer", "item_count", "stock"]}, "customer": CUSTOMER,
          "item": {"type": "string"}}, ["question"]),
     _fn("confirm_pending", "The owner said sari / seri / haan / ok / howdu / correct to what is waiting. Call it "
                            "whenever he agrees; the code checks his words.", {}, []),

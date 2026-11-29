@@ -68,6 +68,15 @@ def _find(order: Order, code: str) -> OrderLine | None:
     return next((l for l in order.lines if l.item_code == code), None)
 
 
+def _set_sizes(item, sets: int, problems: list[str]) -> dict[str, int] | None:
+    """'2 sets' of an item sold in sets of M6 L6 XL6 -> M12 L12 XL12. The ratio comes from the shop's catalogue,
+    never from the AI; an item with no known set is a problem for the owner, not a guess."""
+    if not item.set_ratio:
+        problems.append(f"No set size known for {item.name}: say the sizes")
+        return None
+    return {s: q * sets for s, q in item.set_ratio}
+
+
 def _add(new: Order, ch: AddLine, catalog: Catalog, diff: list[DiffEntry], problems: list[str]) -> None:
     item = catalog.get(ch.item_code) if ch.item_code else None
     if item is not None and not catalog.plausible(item, ch.name_as_spoken):
@@ -80,6 +89,10 @@ def _add(new: Order, ch: AddLine, catalog: Catalog, diff: list[DiffEntry], probl
         problems.append(f"Unknown item: {ch.name_as_spoken}{hint}")
         return
     sizes = {s: q for s, q in ch.sizes.items() if q > 0}
+    if ch.sets:
+        sizes = _set_sizes(item, ch.sets, problems)
+        if sizes is None:
+            return
     unclear = [s for s in sizes if not SIZE_LABEL.match(s.strip())]
     if unclear:
         problems.append(f"Size not clear for {item.name}: {', '.join(unclear)}")
@@ -113,7 +126,14 @@ def _change(new: Order, ch: ChangeLine, catalog: Catalog, diff: list[DiffEntry],
         problems.append(f"Not in order: {ch.item_code}")
         return
     before = describe(existing)
-    if ch.sizes is not None:
+    if ch.sets:
+        item = catalog.get(existing.item_code)
+        sizes = _set_sizes(item, ch.sets, problems) if item else None
+        if sizes is None:
+            return
+        existing.sizes = sizes
+        existing.quantity = sum(sizes.values())
+    elif ch.sizes is not None:
         for s, q in ch.sizes.items():
             if q == 0:
                 existing.sizes.pop(s, None)
