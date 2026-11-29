@@ -7,6 +7,8 @@ tax invoice**, the packing list and the **khata** entry, and answers questions l
 
 Built for the Scaler × Wispr "India Runs on Voice" hackathon (track: livelihoods and small business).
 
+**Demo video (2:47):** https://youtu.be/WvNZ_tAcksE
+
 <p align="center"><img src="docs/round2/screens/r2-sample-talk.png" alt="A Tamil order spoken in pieces becomes one order, read back in Tamil" width="330">
 &nbsp;<img src="docs/round2/screens/r2-invoice.png" alt="The GST tax invoice in the shop's own layout" width="430"></p>
 
@@ -37,8 +39,8 @@ Built for the Scaler × Wispr "India Runs on Voice" hackathon (track: livelihood
    - plus a **packing list** for staff.
 6. **The khata:** each invoice is added to what the buyer owes, *"paid 5,000 by UPI"* is subtracted, and mistakes
    are undone by a reversal entry, never deleted.
-7. **Ask the shop:** *"what's still to ship?"*, a customer's order and balance, or how many of an item were ordered
-   this week. Answers are worked out by code and spoken back.
+7. **Ask the shop:** *"what's still to ship?"*, a customer's order and balance, how many of an item were ordered
+   this week, or how much of an item is in stock. Answers are worked out by code and spoken back.
 8. **For the auditor:** one tap downloads the month's invoices as a spreadsheet (CSV).
 9. **The shop's own catalogue:** items sold in sets (*"stripes crop rendu set"* = M12 L12 XL12, from the 6-6-6 set
    ratio), minimum order quantities and opening stock. Code expands the sets, never the AI.
@@ -58,7 +60,7 @@ The base everything else stands on: the shop's paper records become one searchab
 | Hand-written GST invoice | Numbered **tax invoice** (FY series), frozen when issued | `bills` |
 | Khatabook app | **Khata**: invoices add to what the buyer owes, payments subtract, undo by reversal | `ledger_entries` |
 | (nothing) | Every change, and every AI call's time and cost | `order_events`, `traces` |
-| (no stock book) | **Stock** from the catalogue minus billed pieces | computed from `bills` |
+| (no stock book) | **Stock**: opening stock from the catalogue minus pieces on billed orders | computed, not stored |
 
 Each customer gets one page, laid out like the shop's ruled account book. The red margin shows **when and how each
 piece of the order arrived** (after a call, a forwarded note, a correction), next to the words and what they changed.
@@ -89,14 +91,15 @@ erDiagram
 | Part | State |
 |---|---|
 | `docker compose up` with **no keys** shows the main screen, a "key not set" banner and the full **keyless sample** (12 steps, synthetic Bulbul voice) | ✅ Checked from a fresh clone, and by CI on every push |
-| **Live voice agent** (Pipecat + Sarvam realtime STT, sarvam-105b with tools, Bulbul TTS), barge-in, 0.3-1.2 s replies | ✅ Working with a key; checked end to end in Docker |
+| **Live voice agent** (Pipecat + Sarvam realtime STT, sarvam-105b with tools, Bulbul TTS), barge-in | ✅ Working with a key; checked end to end in Docker on 27 Nov (replies in about 0.3-1.2 s in that test) |
 | Typed messages and **forwarded voice notes** (cut at pauses, Sarvam STT) | ✅ Working; tested on a real customer's Hindi note |
 | Order engine, guardrails, "sari" confirm, merging pieces | ✅ Unit-tested |
 | **GST tax invoice**, packing list, **khata** with undo, monthly GST CSV | ✅ Unit-tested; invoice checked in a browser |
 | Read-back in Tamil, Hindi, Malayalam, Kannada and English | ✅ Malayalam and Kannada wording still to be checked by native speakers |
-| **Eval:** 13 conversations through the real AI | ✅ **12/13 fully correct on the final run (11/13 on one earlier run), 0 wrong lines saved**, p50 about 0.4 s per typed turn; 12 of the 13 cases are synthetic ([report](docs/round2/05-evalset.md)) |
-| Catalogue sets, stock from bills, duplicate-note refusal, Today / Customers / Stock screens | ✅ Unit-tested; checked in a browser at phone and laptop size |
-| Tests | ✅ 395 passing |
+| **Eval:** 13 conversations through the real AI | ✅ **12/13 fully correct on the final run (11/13 on one earlier run), 0 wrong lines saved**, median about 0.33 s of AI time per typed turn; 12 of the 13 cases are synthetic ([report](docs/round2/05-evalset.md)) |
+| Catalogue sets, stock from bills, duplicate-note refusal, Today / Customers / Stock screens | ✅ Unit-tested; checked in a browser at phone and laptop size. "Stripes crop rendu set" also checked with the real AI (29 Nov): it passes `sets: 2` and code makes M12 L12 XL12 |
+| Tests | ✅ 396 passing |
+| Live link | Not deployed; run it locally with one command (below) |
 
 ## Run it in one command
 
@@ -116,6 +119,10 @@ Open **http://localhost:8000**.
 - **Live voice:** copy `.env.example` to `.env`, set `SARVAM_API_KEY` (from [sarvam.ai](https://www.sarvam.ai/)),
   and run `docker compose up --build` again. Then tap **Talk** (use headphones, or the agent may hear itself).
 - The shop details on the invoice (`data/shop.json`) are **made up** for the demo.
+- **What you see first:** the main screen with a "Sarvam API key not set" notice (Talk, Upload and Type are off) and
+  **Try the sample**. Each **Next step** plays the owner's line and the reply with English underneath; afterwards
+  open **Customers** (the order's page, piece by piece), **Stock**, and **Bills** (invoice, packing list, monthly CSV).
+  The sample lives only in your browser tab and never touches the real shop's data.
 
 Tests and the eval without Docker:
 
@@ -157,14 +164,14 @@ flowchart LR
 | **Tools** | `app/agent/session.py`, `tools.py` | 12 tools. **Read:** `find_customer`, `get_open_order`, `ask_shop`. **Write** (these only *stage* a change): `add_to_order`, `change_line`, `remove_line`, `set_detail`, `bill_order`, `record_payment`, `mark_shipped`. **Approve:** `confirm_pending`, `discard_pending`. |
 | **Spoken sentences** | `app/agent/say.py` | Every read-back, in 5 languages, built from tool results. Money is exact. |
 | **Domain** | `app/domain/` | Item list, order engine, rules (minimums, rate checks), the GST invoice (`bill.py`, `gst.py`), the khata. All money is in integer paise. |
-| **Shop services** | `app/flow/` | Piece state machine, invoice, payment, shipping, undo, and the 3 Ask questions. |
+| **Shop services** | `app/flow/` | Piece state machine, invoice, payment, shipping, undo, stock, the screens' views, and the 4 Ask questions. |
 | **Store** | `app/store/db.py` | SQLite: customers, orders, lines, voice pieces, events, invoices, khata entries, and traces (time and cost of every AI call). |
-| **Screen** | `app/static/` | One plain page, no build step: Talk / Upload / Type, the order slip with **Sari** and **Cancel**, invoices, khata. |
+| **Screen** | `app/static/` | One plain page, no build step: Talk / Upload / Type, the order slip with **Sari** and **Cancel**, and the Today, Customers, Stock and Bills tabs. |
 | **Eval** | `eval/` | 13 conversations scored against correct answers ([results](docs/round2/05-evalset.md)). |
 
 ### The guards: code that checks the AI's work
 
-Each guard was added because a real test caught the AI doing that.
+Most guards were added because a real test caught the AI doing that.
 
 | The AI might… | The code… | Found by |
 |---|---|---|
@@ -234,8 +241,8 @@ stateDiagram-v2
 | Sarvam Bulbul (text-to-speech) | Spoken read-back | The screen shows every reply as text |
 | Pipecat (open source, BSD) | Real-time voice pipeline | Runs in our container; no paid service |
 
-The cost is measured, not guessed: about **₹0.03-0.08 per typed turn** and about **₹1.50 for the whole 13-case
-eval**. Every AI call is traced with its time and estimated cost.
+Cost is estimated from the measured tokens and audio of every call at list prices: about **₹0.03-0.08 per typed
+turn** and about **₹1.50 for the whole 13-case eval**. Every AI call is traced with its time and estimated cost.
 
 ## Project docs
 
