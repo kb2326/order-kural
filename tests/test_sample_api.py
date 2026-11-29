@@ -105,3 +105,16 @@ def test_customer_page_shows_the_order_arriving_in_pieces(client):
     [order] = client.get(f"/api/customers/{cid}").json()["past"]
     assert [t["kind"] for t in order["timeline"]] == ["Said by owner", "Forwarded voice note", "Said by owner"]
     assert order["timeline"][2]["changes"] == ["Print palazzo: 24 → 30"]
+
+
+def test_sample_routes_never_touch_the_live_shop(client):
+    """29 Nov (Chrome check): a sample step sent without a sample session wrote into the live database, and a reset
+    without one would have wiped it. Both are refused now."""
+    from app.domain.order import Order
+    live = client.app.state.pieces.store
+    live.save_order(Order(id=None, customer_name="Real Shop", city="Erode", state="open", transport=None,
+                          payment=None, lines=[]))
+    del client.headers["X-Sample-Session"]
+    assert client.post("/api/sample/reset").status_code == 400
+    assert client.post("/api/sample/next").status_code == 400
+    assert [o.customer_name for o in live.open_orders()] == ["Real Shop"]

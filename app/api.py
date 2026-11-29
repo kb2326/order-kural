@@ -413,9 +413,17 @@ def to_ship(request: Request) -> dict:
     return ask.to_ship(svc.store, svc.catalog).facts
 
 
+def _sample_svc(request: Request) -> PieceService:
+    """The sample routes only ever work on a tab's own in-memory shop. Without X-Sample-Session, _svc would return
+    the live shop: a reset would wipe it and a step would write the sample into it (29 Nov Chrome check)."""
+    if not request.headers.get("X-Sample-Session", "").strip():
+        raise HTTPException(status_code=400, detail="X-Sample-Session header required")
+    return _svc(request)
+
+
 def _sample_agent(request: Request, fresh: bool = False) -> AgentSession:
     """This tab's sample conversation: the real AgentSession over the tab's own in-memory shop."""
-    svc = _svc(request)
+    svc = _sample_svc(request)
     agent = getattr(svc, "sample_agent", None)  # lives on the tab's sample service, evicted with it
     if fresh or agent is None:
         agent = AgentSession(svc, ShopService(svc.store, svc.catalog), source="sample")
@@ -426,7 +434,7 @@ def _sample_agent(request: Request, fresh: bool = False) -> AgentSession:
 
 @router.post("/sample/reset")
 def sample_reset(request: Request) -> dict:
-    _svc(request).store.reset()
+    _sample_svc(request).store.reset()
     _sample_agent(request, fresh=True)
     return {"ok": True}
 
