@@ -124,6 +124,18 @@ Open **http://localhost:8000**.
   open **Customers** (the order's page, piece by piece), **Stock**, and **Bills** (invoice, packing list, monthly CSV).
   The sample lives only in your browser tab and never touches the real shop's data.
 
+### Sample vs live: what is real
+
+The sample exists because the rules say the app must start with no keys. It is not a mock-up: only the AI's *hearing
+and understanding* is pre-recorded; everything after that runs for real.
+
+| Part of the flow | Sample (no key) | Live (your `SARVAM_API_KEY`) |
+|---|---|---|
+| What the owner says | A recorded line, synthetic voice (Sarvam Bulbul) | Your microphone, an uploaded voice note, or typing |
+| Speech-to-text and the AI's choice of tool | **Saved results** of real AI runs (`app/sample/conversation.json`) | Real calls to Sarvam speech-to-text and sarvam-105b |
+| Order engine, guards, "sari" check, sets, duplicate refusal, GST invoice, khata, stock, screens | **The real code, running now** | The real code, running now |
+| The spoken reply | Pre-made Bulbul audio of the exact sentence the code builds (a test fails if they ever differ) | Live Bulbul voice |
+
 Tests and the eval without Docker:
 
 ```bash
