@@ -43,15 +43,30 @@ async function api(path, { method = "GET", json, form } = {}) {
 }
 
 // ---- conversation ---------------------------------------------------------------------------------------------
-function bubble(who, text, meta) {
+function bubble(who, text, meta, english) {
   $("chat-empty")?.remove();
-  const b = el("div", { class: `bubble ${who}` }, el("p", { class: "voice" }, text), meta ? el("p", { class: "meta" }, meta) : null);
+  const b = el("div", { class: `bubble ${who}` }, el("p", { class: "voice" }, text),
+    english && english !== text ? el("p", { class: "english" }, english) : null,
+    meta ? el("p", { class: "meta" }, meta) : null);
   $("chat").append(b);
-  b.scrollIntoView({ behavior: "smooth", block: "end" });
+  showLatest();
   return b;
 }
-const owner = (text, meta) => { state.botBubble = null; return bubble("owner", text, meta); };
-const bot = (text, meta) => { state.botBubble = null; return bubble("bot", text, meta); };
+
+// Keep the newest thing in view above the bottom bar: the slip waiting for sari if there is one, else the last
+// bubble. Instant scroll: several smooth scrolls in a row cancel each other (29 Nov review).
+function showLatest() {
+  const dock = document.querySelector(".dock");
+  if (dock) {
+    document.querySelector("main").style.paddingBottom = `${dock.offsetHeight + 24}px`;
+    document.documentElement.style.setProperty("--dock", `${dock.offsetHeight + 12}px`);  // scroll stops above the bar
+  }
+  const slip = $("slip").firstElementChild;
+  const last = slip || [...document.querySelectorAll(".bubble")].pop();
+  if (last) last.scrollIntoView({ block: "end" });
+}
+const owner = (text, meta, en) => { state.botBubble = null; return bubble("owner", text, meta, en); };
+const bot = (text, meta, en) => { state.botBubble = null; return bubble("bot", text, meta, en); };
 function botPartial(text) {
   if (!state.botBubble) state.botBubble = bubble("bot", "");
   state.botBubble.querySelector(".voice").textContent += text;
@@ -105,6 +120,7 @@ function renderSlip(ui) {
     slip.append(el("p", { class: "hint" }, "Waiting for “சரி” (next step)"));
   }
   box.replaceChildren(slip);
+  showLatest();
 }
 
 async function tap(action) {
@@ -380,13 +396,14 @@ async function sampleNext() {
   $("sample-next").disabled = true;
   try {
     const s = await api("/api/sample/next", { method: "POST" });
-    owner(s.user_text, [s.scene, `step ${s.index} of ${s.total}`, s.duplicate ? "forwarded again" : null].filter(Boolean).join(", "));
-    s.spoken.forEach((t) => bot(t));
+    owner(s.user_text, [s.scene, `step ${s.index} of ${s.total}`].filter(Boolean).join(", "), s.user_en);
+    s.spoken.forEach((t, i) => bot(t, null, (s.spoken_en || [])[i]));
     if (s.bill_number) {
       const b = bubble("bot", "");
       b.querySelector(".voice").append(el("a", { href: billLink(s.bill_number), target: "_blank" }, `Open tax invoice ${s.bill_number} and packing list`));
     }
     renderSlip(s.slip);
+    showLatest();
     refreshPanels();
     playInOrder([s.user_audio_url, s.bot_audio_url]);
     if (s.index === s.total) {

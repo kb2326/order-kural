@@ -185,3 +185,5 @@ table.book td:nth-child(2) { white-space: nowrap; }
 .ledger .book td:first-child { width: 42%; }
 .ledger .book td:nth-child(2) { color: #33447a; }
 .ledger table.book td:nth-child(2) { white-space: normal; }
+.bubble .english { margin: 3px 0 0; font-size: .82rem; color: #54656f; font-style: italic; }
+.bubble, .slip { scroll-margin-bottom: var(--dock, 200px); scroll-margin-top: 80px; }

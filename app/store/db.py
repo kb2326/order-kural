@@ -298,6 +298,19 @@ class Store:
                 "JOIN voice_pieces p ON p.id = e.piece_id WHERE e.order_id=? ORDER BY e.id", (order_id,)).fetchall()
         return [dict(r) for r in rows]
 
+    _STAMPED = ("voice_pieces", "order_events", "orders", "customers")
+
+    def last_ids(self) -> dict[str, int]:
+        with self.lock:
+            return {t: self.conn.execute(f"SELECT COALESCE(MAX(id), 0) FROM {t}").fetchone()[0]
+                    for t in self._STAMPED}
+
+    def restamp_after(self, ids: dict[str, int], utc_text: str) -> None:
+        """Sample only: rows made in one step get that step's day, so a story told in seconds reads as days."""
+        with self.tx():
+            for table, last in ids.items():
+                self.conn.execute(f"UPDATE {table} SET created_at=? WHERE id>?", (utc_text, last))
+
     # ---- forwarded-note fingerprints ---------------------------------------------------------------------
     def link_note_keys(self, keys: list[str], piece_id: int) -> None:
         """Point each fingerprint (audio hash, words hash) of a forwarded note at the piece made from it."""

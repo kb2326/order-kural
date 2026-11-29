@@ -87,7 +87,7 @@ def test_monthly_gst_report_for_the_auditor(billed):
     lines = r.text.strip().splitlines()
     assert lines[0].startswith("Invoice no,Date,Buyer,Buyer GSTIN,Type,Place of supply")
     row = lines[1].split(",")
-    assert row[2] == "Kerala Fancy" and row[4] == "B2C" and row[5] == "32" and "780.00" in row and "39.00" in row
+    assert row[2] == "Kerala Fancy" and row[4] == "B2C" and row[5] == "32-Kerala" and "780.00" in row and "39.00" in row
 
 
 def test_gst_report_skips_voided_and_other_months(billed):

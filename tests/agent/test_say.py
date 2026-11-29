@@ -11,7 +11,7 @@ FACTS = {
     "need_yes": {"customer": "Kerala Fancy"},
     "other_pending": {"customer": "Kerala Fancy"},
     "ask_customer": {"near": None},
-    "bill_staged": {"customer": "Kerala Fancy", "total_paise": 2655200},
+    "bill_staged": {"customer": "Kerala Fancy", "total_paise": 2655200, "items": 3, "pcs": 96},
     "bill_saved": {"number": 12, "total_paise": 2655200},
     "payment_staged": {"customer": "Kerala Fancy", "amount_paise": 1000000, "mode": "upi"},
     "payment_saved": {"customer": "Kerala Fancy", "balance_paise": 1655200},

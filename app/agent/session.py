@@ -40,6 +40,7 @@ class ToolResult:
     ui: dict
     wrote: bool
     repeat: bool = False  # an identical call already ran this turn: do not speak it again
+    kind: str = ""  # which say.render sentence this is ('' for read tools)
 
 
 @dataclass
@@ -107,7 +108,8 @@ class AgentSession:
             self.language = say.lang(language)
 
     def _say(self, kind: str, facts: dict, wrote: bool) -> ToolResult:
-        return ToolResult(facts=facts, say=say.render(kind, facts, self.language), ui=self.slip(), wrote=wrote)
+        return ToolResult(facts=facts, say=say.render(kind, facts, self.language), ui=self.slip(), wrote=wrote,
+                          kind=kind)
 
     def _quiet(self, facts: dict) -> ToolResult:
         """A read tool: facts go back to the LLM, nothing is spoken by code."""
@@ -277,7 +279,8 @@ class AgentSession:
                                      "tax_paise": inv.igst_paise + inv.cgst_paise + inv.sgst_paise,
                                      "total_paise": inv.grand_total_paise, "interstate": inv.interstate,
                                      "b2b": inv.b2b})
-        return self._say("bill_staged", {"customer": order.customer_name, "total_paise": inv.grand_total_paise},
+        return self._say("bill_staged", {"customer": order.customer_name, "total_paise": inv.grand_total_paise,
+                                         "items": len(order.lines), "pcs": sum(l.quantity for l in order.lines)},
                          wrote=True)
 
     def record_payment(self, customer: str, amount_rupees: int, mode: str) -> ToolResult:

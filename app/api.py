@@ -10,6 +10,7 @@ import os
 import re
 from collections import OrderedDict
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import hashlib
@@ -316,7 +317,8 @@ def gst_report(month: str, request: Request) -> Response:
         if row["voided"] or not inv.get("date", "").startswith(month):
             continue
         writer.writerow([inv["invoice_no"], inv["date"], inv["buyer_name"], inv["buyer_gstin"] or "",
-                         "B2B" if inv["b2b"] else "B2C", inv["place_of_supply"], rupees(inv["taxable_paise"]),
+                         "B2B" if inv["b2b"] else "B2C",
+                         f"{inv['place_of_supply']}-{STATE_NAMES.get(inv['place_of_supply'], '')}", rupees(inv["taxable_paise"]),
                          rupees(inv["igst_paise"]), rupees(inv["cgst_paise"]), rupees(inv["sgst_paise"]),
                          rupees(inv["round_off_paise"]), rupees(inv["grand_total_paise"]), inv["total_pcs"],
                          " ".join(sorted({l["hsn"] for l in inv["lines"]}))])
@@ -450,16 +452,22 @@ def sample_next(request: Request) -> dict:
             agent.note_arrived(keys)
     if calls or not step.get("note"):  # a refused duplicate is not part of what the next piece was made from
         agent.heard(step["user_text"], step["language"])
+    before = agent.store.last_ids()
+    spoken_en = [say.render(seen.kind, seen.facts, "en-IN")] if not calls and spoken else []
     for call in calls:
         result = agent.call(call["name"], call["args"])
         if result.say:
             spoken.append(result.say)
+            spoken_en.append(say.render(result.kind, result.facts, "en-IN") if result.kind else result.say)
         bill_number = result.facts.get("number", bill_number) if call["name"] == "confirm_pending" else bill_number
     if not step["tool_calls"]:
         spoken.append(step["assistant_text"])
+    if step.get("days_ago"):  # the story happened over days: stamp this step's rows with its day
+        when = datetime.now(timezone.utc) - timedelta(days=step["days_ago"])
+        agent.store.restamp_after(before, when.strftime("%Y-%m-%d %H:%M:%S"))
     n = i + 1
     return {"label": SAMPLE_LABEL, "index": n, "total": len(steps), "user_text": step["user_text"],
-            "scene": step.get("scene"), "duplicate": bool(step.get("note")) and not calls,
+            "scene": step.get("scene"), "user_en": step.get("user_en"), "spoken_en": spoken_en, "duplicate": bool(step.get("note")) and not calls,
             "language": step["language"], "spoken": spoken, "slip": agent.slip(), "bill_number": bill_number,
             "user_audio_url": _sample_audio_url(f"step{n}-user.wav"),
             "bot_audio_url": _sample_audio_url(f"step{n}-bot.wav")}
