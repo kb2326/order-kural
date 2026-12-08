@@ -9,8 +9,8 @@ Built for the Scaler × Wispr "India Runs on Voice" hackathon (track: livelihood
 
 **Demo video (2:47):** https://youtu.be/WvNZ_tAcksE
 
-> **Status:** a hackathon prototype, built in three days for Round 2 (27-29 Nov 2026). It was not shortlisted for
-> the finale. It runs end to end with one command and no API key, but it has not been used in a real shop yet. See
+> **Status:** a hackathon prototype, built in three days for Round 2 (27-29 Nov 2026). It runs end to end with one
+> command and no API key, but it has not been used in a real shop yet. See
 > [what is real](#sample-vs-live-what-is-real) and [the limits of the eval](docs/round2/05-evalset.md#limits).
 
 <p align="center"><img src="docs/media/cover.png" alt="One order arrives as four messages over four days; Order Kural turns them into one order, a GST invoice, a khata entry and a stock update" width="820"></p>
@@ -278,7 +278,7 @@ turn** and about **₹1.50 for the whole 13-case eval**. Every AI call is traced
 
 ## Where it was heading (Round 3 design, not built)
 
-If shortlisted, the plan was one voice-first app for the whole shop: Tamil first, one push-to-talk button, every
+The next step was one voice-first app for the whole shop: Tamil first, one push-to-talk button, every
 screen also usable by tapping. These are design mock-ups with sample figures, not part of this code.
 
 <p align="center"><img src="docs/media/vision.png" alt="Round 3 design mock-ups: Today, Listening, Draft order, GST bill and Khata screens" width="820"></p>
