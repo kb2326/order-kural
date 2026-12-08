@@ -9,6 +9,8 @@ Built for the Scaler × Wispr "India Runs on Voice" hackathon (track: livelihood
 
 **Demo video (2:47):** https://youtu.be/WvNZ_tAcksE
 
+**Write-up:** [An Order Is Never One Message](https://medium.com/@karthickbalaje01/an-order-is-never-one-message-4af7903b926f) (Medium): the problem, the architecture, the guards, the eval and what was missing.
+
 > **Status:** a hackathon prototype, built in three days for Round 2 (27-29 Nov 2026). It runs end to end with one
 > command and no API key, but it has not been used in a real shop yet. See
 > [what is real](#sample-vs-live-what-is-real) and [the limits of the eval](docs/round2/05-evalset.md#limits).
