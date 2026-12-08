@@ -35,7 +35,7 @@ the read-back confirmation is essential.
 Wispr Flow is the builder's dictation tool (writing, prompting the app builder). It is not the product's speech
 engine. Whether it has a developer API is unverified; check before planning to use it inside the product.
 
-## Round 2 toolkit to prepare before 27 Nov (see `toolkit/README.md`)
+## Round 2 toolkit to prepare before 27 Nov
 
 1. Speech to text (Sarvam).
 2. LLM extraction to JSON (Gemini or Sarvam).

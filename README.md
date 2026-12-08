@@ -9,6 +9,12 @@ Built for the Scaler × Wispr "India Runs on Voice" hackathon (track: livelihood
 
 **Demo video (2:47):** https://youtu.be/WvNZ_tAcksE
 
+> **Status:** a hackathon prototype, built in three days for Round 2 (27-29 Nov 2026). It runs end to end with one
+> command and no API key, but it has not been used in a real shop yet. See
+> [what is real](#sample-vs-live-what-is-real) and [the limits of the eval](docs/round2/05-evalset.md#limits).
+
+<p align="center"><img src="docs/media/cover.png" alt="One order arrives as four messages over four days; Order Kural turns them into one order, a GST invoice, a khata entry and a stock update" width="820"></p>
+
 <p align="center"><img src="docs/round2/screens/r2-sample-talk.png" alt="A Tamil order spoken in pieces becomes one order, read back in Tamil" width="330">
 &nbsp;<img src="docs/round2/screens/r2-invoice.png" alt="The GST tax invoice in the shop's own layout" width="430"></p>
 
@@ -86,7 +92,7 @@ erDiagram
     ledger_entries { text kind  int amount_paise  int reverses }
 ```
 
-## What works today (29 Nov)
+## What works (as submitted, 29 Nov)
 
 | Part | State |
 |---|---|
@@ -145,6 +151,8 @@ SARVAM_API_KEY=... .venv/bin/python -m eval.run                          # about
 ```
 
 ## How it works: a bounded voice agent
+
+<p align="center"><img src="docs/media/architecture.png" alt="The flow: owner speaks, Sarvam speech-to-text, number words turned to digits in code, sarvam-105b picks a tool, tools stage the change, guards check it, code builds the spoken sentence, owner says sari and SQLite saves" width="820"></p>
 
 **One rule: the AI proposes, the code decides, the owner confirms.**
 - The AI only understands speech and picks a **tool**.
@@ -235,6 +243,8 @@ stateDiagram-v2
     shipped --> [*]
 ```
 
+<p align="center"><img src="docs/media/eval.png" alt="Eval runs: orders fully correct out of 13 went 8, 11, 12, 11, 10, 11, 12, 11, 12; wrong lines saved went 2, 0, 0, 1, 0, 0, 0, 0, 0" width="820"></p>
+
 ## Why AI, and why code
 
 | Job | Who | Why |
@@ -266,7 +276,18 @@ turn** and about **₹1.50 for the whole 13-case eval**. Every AI call is traced
 | [Design: the order book that listens](docs/superpowers/specs/2026-11-27-order-book-that-listens-design.md) | The approved agent design, including the GST-invoice change |
 | [Eval](docs/round2/05-evalset.md) | What we measure, every run, and the limits |
 
+## Where it was heading (Round 3 design, not built)
+
+The next step was one voice-first app for the whole shop: Tamil first, one push-to-talk button, every
+screen also usable by tapping. These are design mock-ups with sample figures, not part of this code.
+
+<p align="center"><img src="docs/media/vision.png" alt="Round 3 design mock-ups: Today, Listening, Draft order, GST bill and Khata screens" width="820"></p>
+
 ## Built by voice
 
 Planned and written by dictating with [Wispr Flow](https://wisprflow.ai/). See
 [built-by-voice.md](docs/round2/built-by-voice.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

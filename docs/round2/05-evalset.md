@@ -57,7 +57,7 @@ what was spoken back.
 - **Run-to-run variation is real:** the same code scored 12/13 and then 11/13. One run of 13 cases is a smoke test,
   not a benchmark.
 
-## Limits (be honest in the deck)
+## Limits
 
 - **12 of the 13 cases are synthetic, and written by us.** We also tuned the prompt after seeing failures. We removed
   the examples that copied eval wording (run 4), but the risk of fitting to this set remains.
